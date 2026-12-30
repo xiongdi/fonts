@@ -4,39 +4,43 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Font merging tool that combines Chinese and English fonts. Takes a Chinese base font and merges English monospace font glyphs into it, replacing ASCII characters with the English font's glyphs for better code display.
+Font merging tool that combines Chinese and English fonts. Takes a Chinese base font and merges English monospace font glyphs into it, replacing ASCII characters with the English font's glyphs for better code display. Pure Python CLI, no build step, no test suite.
 
 ## Commands
 
+Run all commands from the repo root (config/manifest/output paths are relative to CWD).
+
 ```bash
-python main.py download              # Download fonts to cache
-python main.py build                 # Build all (incremental)
-python main.py build --profile dev   # Build by profile
-python main.py build LXGWWenKai FiraCode  # Build specific combination
-python main.py install               # Install all to system
-python main.py install LXGWWenKai+FiraCode  # Install specific font
-python main.py uninstall             # Uninstall from system
-python main.py clean                 # Clean output directory
-python main.py list                  # List available fonts
+python main.py download                     # Download all fonts to cache
+python main.py download FiraCode            # Download specific fonts (exact name match)
+python main.py build                        # Build all combinations (incremental)
+python main.py build --profile dev          # Build profile (profile chinese x english)
+python main.py build LXGWWenKai+FiraCode    # Build specific combination(s)
+python main.py build --force                # Ignore manifest, rebuild everything
+python main.py install                      # Install all outputs to system
+python main.py install LXGWWenKai+FiraCode  # Install matching outputs (substring match)
+python main.py uninstall                    # Uninstall from system
+python main.py clean                        # Clean output directory (prompts; --force skips)
+python main.py list                         # List fonts, profiles, output count (--verbose)
 ```
 
-Output: `fonts/output/` (OTF). Cache: `fonts/cache/`.
+Notes:
+- Specific combinations must use the `Chinese+English` form. Passing two separate names (`build LXGWWenKai FiraCode`) does not work — each positional arg is resolved independently and must match both a Chinese and an English name.
+- `build` reuses source paths recorded in `fonts/manifest.json`; only if none exist does it trigger a full `download` first. If some sources are missing, those combinations are skipped with "source font not found".
+- There is no lint or test command. Verify changes by running `python main.py build --profile dev` and inspecting `fonts/output/`.
+
+Output: `fonts/output/{Chinese}+{English}.otf`. Cache: `fonts/cache/`. Manifest: `fonts/manifest.json`.
 
 ## Configuration
 
-Edit `pyproject.toml` `[tool.font-merge]` section:
+Edit `pyproject.toml` `[tool.font-merge]` section (read by `config.py` with `tomllib`):
 
-- `chinese-fonts`: Base Chinese fonts (TTC files need `index`)
+- `chinese-fonts`: Base Chinese fonts
 - `english-fonts`: English monospace fonts to merge
-- `output-dir`: Output directory
-- `cache-dir`: Cache directory for downloaded fonts
+- `output-dir` / `cache-dir`: default `fonts/output` / `fonts/cache`
+- `profiles.<name>`: `chinese` / `english` lists; omitting either means "all configured fonts" (`full` relies on this)
 
-Each font entry supports:
-
-- `name`: Font name for output
-- `github`: GitHub repository URL
-- `download`: Direct download URL (ZIP, 7z, or TTF/OTF)
-- `stars`: GitHub stars count
+Each font entry supports `name` (output identifier), `github`, `download` (URL or local path; ZIP, 7z, or TTF/OTF), `stars`, `index` (TTC face index — parsed into `FontSource` but `merger.py` currently always uses face 0).
 
 **Important:** Do NOT modify the font source lists (chinese-fonts, english-fonts) in pyproject.toml unless explicitly requested. Profiles can be customized for different build scopes.
 
@@ -44,49 +48,49 @@ Each font entry supports:
 
 Modular Python project with manifest-driven incremental builds:
 
-- `main.py` — CLI entry point
-- `config.py` — Configuration management
-- `manifest.py` — Build manifest (tracks source/output state for incremental builds)
-- `downloader.py` — Phase 1: Download fonts to cache
-- `merger.py` — Phase 2: Merge fonts (parallel, incremental)
-- `installer.py` — Phase 3/4: Install/Uninstall fonts to system
+- `main.py` — CLI entry point (`argparse` subcommands), orchestrates phases
+- `config.py` — Loads `pyproject.toml` into `Config`/`FontSource`/`Profile` dataclasses
+- `manifest.py` — `Manifest` dataclass persisted as JSON; tracks source mtime/size and per-combination output state
+- `downloader.py` — Phase 1: download + extract fonts into `fonts/cache/`
+- `merger.py` — Phase 2: merge fonts in a `ProcessPoolExecutor` (one worker per CPU)
+- `installer.py` — Phase 3/4: install/uninstall/clean (Windows-only, see below)
 
-### Build Process
+### Merge algorithm (`merger.py:merge_single`)
 
-1. `python main.py download` — Download fonts to `fonts/cache/`
-2. `python main.py build` — Merge fonts (manifest-driven, only rebuilds changed)
-3. `python main.py install` — Install to system fonts
+For each `(zh, en)` pair:
+1. Detect CFF (`CFF ` table) on either font; if present, try `pyftsubset --format=ttf` conversion (needs `pyftsubset` on PATH). If conversion fails it falls back to the original and only cmap remapping happens — fonttools cannot copy CFF glyphs between fonts. This is a known limitation.
+2. Save both fonts to temp files and reopen lazily (workaround for lazy-loading state), delete `vhea`/`vmtx`/`VDMX` vertical metric tables from the base.
+3. Copy the English font's `hmtx` metrics into the base for every English glyph name.
+4. TTF path: deep-copy `glyf` glyphs for ASCII (`cp < 0x100`) glyphs that do not already exist in the base, then remap cmap entries `< 0x100` to the English glyph names (only when that glyph exists in the base). CFF / TTC paths skip glyph copying and only remap cmap entries whose glyph name already exists in the base.
+5. Rename `name` table IDs 1 and 4 to `{zh}+{en}` / `{zh}+{en} Regular`, save to `output_dir/{zh}+{en}.otf` (extension is always `.otf`; actual outline format follows the base font).
 
-### Incremental Builds
+### Download & cache (`downloader.py`)
 
-`fonts/manifest.json` tracks source mtime/size and output state. Only rebuilds combinations when source fonts change.
+- `get_font_name_from_url()` maps URLs back to configured font names via hardcoded `name_map` heuristics (GitHub URL patterns, archive filename, `fonts.gstatic.com`). Adding a new font whose URL doesn't match an existing key requires adding it to these maps.
+- Downloads go to `fonts/cache/<archive filename>`; archives are extracted once into a sibling directory (`fonts/cache/<name-without-ext>/`). Google Fonts URLs are stored as `<name>.ttf`.
+- `find_font_in_cache()` / `find_font_file()` pick a face with priority: filename containing `regular` / `-r.` > `normal` > best fuzzy match by name-length ratio (threshold 0.3 for substring matches).
+- httpx downloads retry up to 3 times with a browser User-Agent.
 
-### Profiles
+### Incremental builds (`manifest.py`)
 
-`pyproject.toml` defines profiles (e.g., `dev` for fast testing, `full` for all combinations):
+`fonts/manifest.json` (committed to git) stores `sources` (path/mtime/size per font name) and `outputs` (path/dirty/status per `zh+en`). `merge()` skips a combination only when the output file exists and neither source reports changed. Caveat: `check_source_changed()` compares `source.size != info[0]` (mtime) instead of size, so in practice sources are nearly always reported as changed and combinations rebuild unless `manifest` is `None`. `manifest` is written back after `download` and `build`.
 
-### CFF Font Handling
+### Installer (`installer.py`)
 
-CFF fonts (PostScript outlines) are detected via `has_cff_table()`. When detected:
-
-- Attempt conversion to TTF via `pyftsubset --format=ttf`
-- If conversion fails, glyph replacement is skipped — only cmap remapping occurs
-- This is a known limitation since fonttools cannot copy CFF glyphs between fonts
-
-### Cache Strategy
-
-`find_font_in_cache()` searches for fonts with priority: `Regular` > `Normal` > best match. Archive extraction uses 7z or ZIP depending on file extension.
+Windows-only: copies output fonts to `%LOCALAPPDATA%\Microsoft\Windows\Fonts` and registers them under `HKCU:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts` via PowerShell `Set-ItemProperty`. Uninstall removes the registry value and file; `clean` only deletes files in `output_dir`.
 
 ## Dependencies
 
 - Python 3.14+
-- fonttools (for TTFont manipulation and pyftsubset)
-- httpx (for font downloads)
-- py7zr (for 7z archive extraction)
+- fonttools (TTFont manipulation; `pyftsubset` CLI used for CFF conversion)
+- httpx (font downloads)
+- py7zr (7z extraction)
 
 ## Repository Hygiene
 
-Test output files (`.ttf`, `.cff`) in the repo root are from development — do not commit these to version control.
+- Test output files (`.ttf`, `.cff`) in the repo root are from development — do not commit these to version control (`test.cff` is currently tracked and should not be added to).
+- `README.md` is outdated (references `font_merge.py`, `output/`, `cache/`, and removed fonts) — trust `main.py`, `pyproject.toml`, and this file instead.
+- `AGENTS.md` is a Codex copy of this file; keep the shared content in sync when updating one.
 
 ---
 
