@@ -1,184 +1,112 @@
 #!/usr/bin/env python3
 """Phase 2: 合并字体"""
 import os
-import subprocess
-import tempfile
-import shutil
 from concurrent.futures import ProcessPoolExecutor, as_completed
-from copy import deepcopy
 from fontTools.ttLib import TTFont
+from fontTools.pens.recordingPen import DecomposingRecordingPen, replayRecording
+from fontTools.pens.transformPen import TransformPen
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.pens.cu2quPen import Cu2QuPen
+from fontTools.pens.t2CharStringPen import T2CharStringPen
+from fontTools.pens.boundsPen import BoundsPen
 
 MAX_WORKERS = os.cpu_count() or 4
 
 
-def format_size(path: str) -> float:
-    return os.path.getsize(path) / 1024
+def _record_glyph(glyph_set, name, scale):
+    """把字形轮廓（含复合字形）按比例缩放到基字体坐标并记录为绘制命令"""
+    rec = DecomposingRecordingPen(glyph_set)
+    pen = TransformPen(rec, (scale, 0, 0, scale, 0, 0)) if scale != 1 else rec
+    glyph_set[name].draw(pen)
+    return rec.value
 
 
-def has_cff_table(font_path: str) -> bool:
-    try:
-        f = TTFont(font_path, fontNumber=0) if font_path.endswith('.ttc') else TTFont(font_path)
-        result = 'CFF ' in f
-        f.close()
-        return result
-    except:
-        return False
+def _replace_ttf_glyphs(zh, en, cps):
+    zcm = zh['cmap'].getBestCmap()
+    ecm = en['cmap'].getBestCmap()
+    scale = zh['head'].unitsPerEm / en['head'].unitsPerEm
+    egs = en.getGlyphSet()
+    glyf = zh['glyf']
+    hmtx = zh['hmtx']
+    for cp in cps:
+        zh_name, en_name = zcm[cp], ecm[cp]
+        ttpen = TTGlyphPen(None)
+        replayRecording(_record_glyph(egs, en_name, scale), Cu2QuPen(ttpen, max_err=1.0))
+        glyph = ttpen.glyph()
+        glyph.recalcBounds(glyf)
+        glyf.glyphs[zh_name] = glyph
+        adv = round(egs[en_name].width * scale)
+        hmtx.metrics[zh_name] = (adv, glyph.xMin if glyph.numberOfContours else 0)
 
 
-def ensure_ttf_font(font_path: str, temp_dir: str) -> str:
-    if not has_cff_table(font_path):
-        return font_path
+def _replace_cff_glyphs(zh, en, cps):
+    zcm = zh['cmap'].getBestCmap()
+    ecm = en['cmap'].getBestCmap()
+    scale = zh['head'].unitsPerEm / en['head'].unitsPerEm
+    egs = en.getGlyphSet()
+    cff = zh['CFF '].cff
+    top = cff.topDictIndex[0]
+    charstrings = top.CharStrings
+    is_cid = hasattr(top, 'ROS')
+    hmtx = zh['hmtx']
+    for cp in cps:
+        zh_name, en_name = zcm[cp], ecm[cp]
+        rec = _record_glyph(egs, en_name, scale)
+        bounds = BoundsPen(None)
+        replayRecording(rec, bounds)
+        lsb = int(bounds.bounds[0]) if bounds.bounds else 0
+        if is_cid:
+            fd = top.FDArray[top.FDSelect[zh.getGlyphID(zh_name)]]
+            private = fd.Private
+        else:
+            private = top.Private
+        adv = round(egs[en_name].width * scale)
+        width = None if adv == private.defaultWidthX else adv - private.nominalWidthX
+        t2pen = T2CharStringPen(width=width, glyphSet=None)
+        replayRecording(rec, t2pen)
+        charstrings[zh_name] = t2pen.getCharString(private=private, globalSubrs=cff.GlobalSubrs)
+        hmtx.metrics[zh_name] = (adv, lsb)
 
-    base_name = os.path.splitext(os.path.basename(font_path))[0]
-    ttf_path = os.path.join(temp_dir, f"{base_name}_converted.ttf")
 
-    if os.path.exists(ttf_path):
-        return ttf_path
-
-    print(f"  Converting CFF to TTF...")
-    try:
-        result = subprocess.run(
-            ['pyftsubset', font_path, '--glyphs=*', f'--output-file={ttf_path}',
-             '--format=ttf', '--ignore-missing-glyphs', '--ignore-missing-unicodes'],
-            capture_output=True, timeout=300
-        )
-        if result.returncode == 0 and os.path.exists(ttf_path):
-            if not has_cff_table(ttf_path):
-                return ttf_path
-            else:
-                print(f"  Warning: Converted file is still CFF")
-    except Exception as e:
-        print(f"  Convert failed: {e}")
-
-    print(f"  Warning: CFF conversion failed, using original")
-    return font_path
+def _set_name(font, output_name):
+    for r in font['name'].names:
+        if r.nameID == 1:
+            value = output_name
+        elif r.nameID == 4:
+            value = output_name + ' Regular'
+        else:
+            continue
+        r.string = value.encode('utf-16-be') if r.platformID == 3 else value.encode('latin-1')
 
 
 def merge_single(en_path: str, zh_path: str, zh_index: int, output_name: str, output_dir: str):
-    """合并单个字体组合"""
-    td = tempfile.mkdtemp()
+    """合并单个字体组合：保留中文字体的全部字形，用英文字体的 ASCII 字形替换对应字形"""
+    zh = TTFont(zh_path, lazy=True, fontNumber=zh_index)
+    en = TTFont(en_path, lazy=True, fontNumber=0)
     try:
-        en_is_ttc = en_path.endswith('.ttc')
-        zh_is_ttc = zh_path.endswith('.ttc')
-
-        zh_is_cff = has_cff_table(zh_path) if not zh_is_ttc else False
-        en_is_cff = has_cff_table(en_path) if not en_is_ttc else False
-
-        if zh_is_cff:
-            zh_path_ttf = ensure_ttf_font(zh_path, td)
-            if zh_path_ttf != zh_path and os.path.exists(zh_path_ttf):
-                zh_path = zh_path_ttf
-                zh_is_cff = False
-
-        if en_is_cff:
-            en_path_ttf = ensure_ttf_font(en_path, td)
-            if en_path_ttf != en_path and os.path.exists(en_path_ttf):
-                en_path = en_path_ttf
-                en_is_cff = False
-
-        en = TTFont(en_path, lazy=True, fontNumber=0)
-        new_font = TTFont(zh_path, lazy=True, fontNumber=0)
-
-        tmp_en = td + '_en.otf'
-        tmp_zh = td + '_zh.otf'
-        en.save(tmp_en)
-        new_font.save(tmp_zh)
-        en.close()
-        new_font.close()
-
-        en = TTFont(tmp_en, lazy=True)
-        new_font = TTFont(tmp_zh, lazy=True)
-
-        zh_is_cff = 'CFF ' in new_font
-        en_is_cff = 'CFF ' in en
-
         for tag in ['vhea', 'vmtx', 'VDMX']:
-            if tag in new_font:
-                del new_font[tag]
+            if tag in zh:
+                del zh[tag]
 
-        en_glyph_order = en.getGlyphOrder()
-
-        try:
-            zh_hmtx = new_font['hmtx']
-        except:
-            from fontTools.ttLib.tables._h_m_t_x import table__h_m_t_x
-            zh_hmtx = table__h_m_t_x()
-            zh_hmtx.metrics = {}
-            new_font['hmtx'] = zh_hmtx
-
-        for glyph_name in en_glyph_order:
-            try:
-                metric = en['hmtx'].metrics[glyph_name]
-            except:
-                metric = (0, 0)
-            zh_hmtx.metrics[glyph_name] = metric
-
-        en_is_cff = 'CFF ' in en
-
-        if en_is_ttc:
-            pass
-        elif zh_is_cff or en_is_cff:
-            if zh_is_cff:
-                cff_table = new_font['CFF ']
-                cff = cff_table.cff
-                charstrings = cff.topDictIndex[0].CharStrings
-                new_font['maxp'].numGlyphs = min(len(charstrings), 65535)
-            else:
-                new_font['maxp'].numGlyphs = len(new_font['glyf'].glyphs)
+        zcm = zh['cmap'].getBestCmap()
+        ecm = en['cmap'].getBestCmap()
+        # 多个码位可能共用同一字形（如 U+002D 和 U+00AD），按码位升序只取首个，避免软连字符等空字形覆盖
+        seen = set()
+        cps = []
+        for cp in sorted(cp for cp in zcm if cp < 0x100 and cp in ecm):
+            if zcm[cp] not in seen:
+                seen.add(zcm[cp])
+                cps.append(cp)
+        if 'CFF ' in zh:
+            _replace_cff_glyphs(zh, en, cps)
         else:
-            en_cmap = en['cmap'].getBestCmap()
-            ascii_glyphs = set()
-            for cp, glyph_name in en_cmap.items():
-                if cp < 0x100:
-                    ascii_glyphs.add(glyph_name)
+            _replace_ttf_glyphs(zh, en, cps)
 
-            for g in ascii_glyphs:
-                if g in en['glyf'].glyphs and g not in new_font['glyf'].glyphs:
-                    new_font['glyf'].glyphs[g] = deepcopy(en['glyf'].glyphs[g])
-                    if g not in new_font['glyf'].glyphOrder:
-                        new_font['glyf'].glyphOrder.append(g)
-
-            new_font['maxp'].numGlyphs = len(new_font['glyf'].glyphs)
-
-        en_cmap = en['cmap'].getBestCmap()
-        en_is_cff = 'CFF ' in en
-        zh_glyph_order = new_font.getGlyphOrder()
-
-        if zh_is_cff or en_is_ttc:
-            for cmap in new_font['cmap'].tables:
-                for cp in list(cmap.cmap.keys()):
-                    if cp in en_cmap and cp < 0x100:
-                        en_glyph = en_cmap[cp]
-                        if en_glyph in zh_glyph_order:
-                            cmap.cmap[cp] = en_glyph
-        elif en_is_cff:
-            pass
-        else:
-            zh_glyphs = set(new_font['glyf'].glyphs.keys())
-            valid_en_glyphs = [g for g in en_glyph_order if g in zh_glyphs]
-            all_glyphs = list(set(valid_en_glyphs + zh_glyph_order))
-            new_font.setGlyphOrder(all_glyphs)
-            new_font['hhea'].numberOfHMetrics = len(all_glyphs)
-            new_font['maxp'].numGlyphs = len(all_glyphs)
-
-            for cmap in new_font['cmap'].tables:
-                for cp in list(cmap.cmap.keys()):
-                    if cp in en_cmap and cp < 0x100:
-                        en_glyph = en_cmap[cp]
-                        if en_glyph in zh_glyphs:
-                            cmap.cmap[cp] = en_glyph
-
-        for r in new_font['name'].names:
-            if r.nameID == 1:
-                r.string = output_name.encode('utf-16-be')
-            elif r.nameID == 4:
-                r.string = (output_name + ' Regular').encode('utf-16-be')
-
-        otf = os.path.join(output_dir, f"{output_name}.otf")
-        new_font.save(otf)
-
+        _set_name(zh, output_name)
+        zh.save(os.path.join(output_dir, f"{output_name}.otf"))
     finally:
-        shutil.rmtree(td, ignore_errors=True)
+        zh.close()
+        en.close()
 
 
 def merge(
