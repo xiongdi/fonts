@@ -57,12 +57,16 @@ Modular Python project with manifest-driven incremental builds:
 
 ### Merge algorithm (`merger.py:merge_single`)
 
-For each `(zh, en)` pair:
-1. Detect CFF (`CFF ` table) on either font; if present, try `pyftsubset --format=ttf` conversion (needs `pyftsubset` on PATH). If conversion fails it falls back to the original and only cmap remapping happens — fonttools cannot copy CFF glyphs between fonts. This is a known limitation.
-2. Save both fonts to temp files and reopen lazily (workaround for lazy-loading state), delete `vhea`/`vmtx`/`VDMX` vertical metric tables from the base.
-3. Copy the English font's `hmtx` metrics into the base for every English glyph name.
-4. TTF path: deep-copy `glyf` glyphs for ASCII (`cp < 0x100`) glyphs that do not already exist in the base, then remap cmap entries `< 0x100` to the English glyph names (only when that glyph exists in the base). CFF / TTC paths skip glyph copying and only remap cmap entries whose glyph name already exists in the base.
-5. Rename `name` table IDs 1 and 4 to `{zh}+{en}` / `{zh}+{en} Regular`, save to `output_dir/{zh}+{en}.otf` (extension is always `.otf`; actual outline format follows the base font).
+For each `(zh, en)` pair, keep the Chinese base font's glyph structure intact and replace the outlines of existing ASCII glyphs with the English font's glyphs:
+
+1. Delete `vhea`/`vmtx`/`VDMX` vertical metric tables from the base.
+2. Collect ASCII codepoints (`cp < 0x100`) present in both fonts' `cmap`, deduplicated by base glyph name in ascending codepoint order (so U+00AD's empty glyph cannot overwrite U+002D, which shares the glyph).
+3. Draw each English glyph through a `DecomposingRecordingPen` (components decomposed), scaled by `base unitsPerEm / en unitsPerEm`.
+4. TTF base: replay through `Cu2QuPen` → `TTGlyphPen`, write the glyph into `glyf.glyphs[zh_name]` and the scaled advance width into `hmtx.metrics[zh_name]`.
+5. CFF base: replay through `T2CharStringPen` with the width encoded against the glyph's FD `Private.defaultWidthX`/`nominalWidthX` (CID fonts use `FDArray[FDSelect[gid]]`), write into `CharStrings[zh_name]`, and set `hmtx` (advance + bounds left side bearing).
+6. Rename `name` table IDs 1 and 4 to `{zh}+{en}` / `{zh}+{en} Regular` (UTF-16-BE on Windows platform records, latin-1 on Mac), save to `output_dir/{zh}+{en}.otf` (extension is always `.otf`; actual outline format follows the base font).
+
+Never reorder glyphs via `setGlyphOrder(list(set(...)))` — `set()` randomizes order while the cmap format 4 subtables keep raw GIDs, producing garbled CJK.
 
 ### Download & cache (`downloader.py`)
 
@@ -82,9 +86,13 @@ Windows-only: copies output fonts to `%LOCALAPPDATA%\Microsoft\Windows\Fonts` an
 ## Dependencies
 
 - Python 3.14+
-- fonttools (TTFont manipulation; `pyftsubset` CLI used for CFF conversion)
+- fonttools (TTFont manipulation, pen protocol for glyph outline conversion)
 - httpx (font downloads)
 - py7zr (7z extraction)
+
+## Release
+
+GitHub Release `v1.0.0` (tag `v1.0.0`) ships the 100 merged fonts as five zips grouped by Chinese base font: `font-merge-<ChineseFont>.zip` (each contains the 20 `{zh}+{en}.otf` files). The working tree branch `main` is the release source; `add-test-output-files` is still the GitHub default branch.
 
 ## Repository Hygiene
 
