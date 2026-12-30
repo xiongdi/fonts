@@ -28,12 +28,10 @@ def get_font_name_from_url(url: str) -> str | None:
         if 'Iosevka' in url: return 'Iosevka'
         if 'Recursive' in url: return 'Recursive'
         if 'Sarasa-Gothic' in url: return 'SarasaGothicSC'
-        if 'Zhuque' in url or 'zhuque' in url.lower(): return 'ZhuqueFangsong'
         if 'LxgwWenKai' in url or 'LXGWWenKai' in url: return 'LXGWWenKai'
         if 'geist' in url.lower(): return 'GeistMono'
         if 'intel-one-mono' in url.lower() or 'intel' in url.lower(): return 'IntelOneMono'
         if 'cozette' in url.lower(): return 'Cozette'
-        if 'meslo' in url.lower(): return 'MesloLG'
 
         filename = url.split('/')[-1]
         name = filename.replace('.zip', '').replace('.ttf', '').replace('.otf', '').replace('.7z', '').replace('.ttc', '')
@@ -47,7 +45,8 @@ def get_font_name_from_url(url: str) -> str | None:
             'JetBrainsMono': 'JetBrainsMono', 'IBMPlexMono': 'IBMPlexMono', 'Monocraft': 'Monocraft',
             'IntelOneMono': 'IntelOneMono', 'Monoid': 'Monoid', 'FantasqueSansMono': 'FantasqueSans',
             'Hasklig': 'Hasklig', 'Mononoki': 'Mononoki', 'VictorMono': 'VictorMono',
-            'Cozette': 'Cozette', 'Geist': 'GeistMono', 'Meslo': 'MesloLG',
+            'Cozette': 'Cozette', 'Geist': 'GeistMono',
+            'SmileySans': 'SmileySans', 'DepartureMono': 'DepartureMono',
         }
         clean = name.replace('-', '').replace('_', '')
         for key, val in name_map.items():
@@ -60,10 +59,11 @@ def get_font_name_from_url(url: str) -> str | None:
         'IBMPlexMono': 'IBMPlexMono', 'Monaspace': 'Monaspace', 'Hack': 'Hack',
         'Mononoki': 'Mononoki', 'IntelOneMono': 'IntelOneMono', 'Recursive': 'Recursive',
         'VictorMono': 'VictorMono', 'SourceHanSansSC': 'SourceHanSansSC', 'SourceHanSerifSC': 'SourceHanSerifSC',
-        'LXGWWenKai': 'LXGWWenKai', 'ZhuqueFangsong': 'ZhuqueFangsong', 'SarasaGothicSC': 'SarasaGothicSC',
+        'LXGWWenKai': 'LXGWWenKai', 'SarasaGothicSC': 'SarasaGothicSC',
         'Cozette': 'Cozette', 'MapleFont': 'MapleFont', 'Monoid': 'Monoid',
-        'FantasqueSans': 'FantasqueSans', 'Hasklig': 'Hasklig', 'MesloLG': 'MesloLG',
+        'FantasqueSans': 'FantasqueSans', 'Hasklig': 'Hasklig',
         'Monocraft': 'Monocraft', 'GeistMono': 'GeistMono',
+        'SmileySans': 'SmileySans', 'DepartureMono': 'DepartureMono',
     }
     for key, name in name_map.items():
         if key.lower() in url.lower():
@@ -97,8 +97,6 @@ def find_font_in_cache(cache_dir: str, font_name: str) -> str | None:
         if clean_item.startswith(clean_name) or clean_name in clean_item:
             match = True
         if font_name == 'GeistMono' and 'geist' in clean_item:
-            match = True
-        if font_name == 'MesloLG' and clean_item.startswith('meslo'):
             match = True
 
         if match:

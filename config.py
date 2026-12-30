@@ -60,13 +60,13 @@ def load_config(toml_path: str = "pyproject.toml") -> Config:
     all_chinese = get_font_sources(merge_config, 'chinese-fonts')
     all_english = get_font_sources(merge_config, 'english-fonts')
 
-    # 解析 profiles
+    # 解析 profiles（省略 chinese/english 时表示使用全部已配置字体）
     profiles = {}
     for profile_name, profile_data in merge_config.get('profiles', {}).items():
         profiles[profile_name] = Profile(
             name=profile_name,
-            chinese=profile_data.get('chinese', []),
-            english=profile_data.get('english', []),
+            chinese=profile_data.get('chinese', [f.name for f in all_chinese]),
+            english=profile_data.get('english', [f.name for f in all_english]),
         )
 
     # 如果没有 profiles，创建默认的 full profile
