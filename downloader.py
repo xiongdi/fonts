@@ -169,7 +169,9 @@ def find_font_file(extract_dir: str, font_name: str | None) -> str | None:
 def extract_archive(archive_path: str, font_name: str | None) -> str | None:
     from pathlib import Path
     ext = Path(archive_path).suffix.lower()
-    extract_dir = archive_path[:-len(ext)] if ext in ARCHIVE_EXTENSIONS else archive_path
+    if ext not in ARCHIVE_EXTENSIONS:
+        return archive_path if os.path.exists(archive_path) else None
+    extract_dir = archive_path[:-len(ext)]
 
     if not os.path.exists(extract_dir):
         print(f"  Extracting {ext or 'archive'}...")
