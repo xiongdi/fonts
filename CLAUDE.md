@@ -92,7 +92,7 @@ Windows-only: copies output fonts to `%LOCALAPPDATA%\Microsoft\Windows\Fonts` an
 
 ## Release
 
-GitHub Release `v1.0.0` (tag `v1.0.0`) ships the 100 merged fonts as five zips grouped by Chinese base font: `font-merge-<ChineseFont>.zip` (each contains the 20 `{zh}+{en}.otf` files). The working tree branch `main` is the release source; `add-test-output-files` is still the GitHub default branch.
+GitHub Release `v1.0.0` (tag `v1.0.0`) ships the 100 merged fonts as five zips grouped by Chinese base font: `font-merge-<ChineseFont>.zip` (each contains the 20 `{zh}+{en}.otf` files). `master` is the GitHub default branch; CI (`.github/workflows/release.yml`) rebuilds the fonts on every push to `master`, on `v*` tags and on manual dispatch, and publishes the zips plus `SHA256SUMS.txt` to the `latest` release (or to the tag's release for a tag push). Note that `fonts/manifest.json` records cache paths with Windows separators; the CI build regenerates paths from its own download.
 
 ## Repository Hygiene
 
