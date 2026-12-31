@@ -11,63 +11,73 @@ dependencies = [
 
 [tool.font-merge]
 # 中文字体（基础字体，在前）
-# GitHub Stars 前5简体中文字体
+# GitHub Stars 前10简体中文字体
 chinese-fonts = [
-    # 1. LXGW WenKai 霞鹜文楷 - 27,738 stars
-    { name = "LXGWWenKai", github = "https://github.com/lxgw/LxgwWenKai", download = "https://github.com/lxgw/LxgwWenKai/releases/download/v1.530/LXGWWenKai-Regular.ttf", stars = 27738 },
-    # 2. Source Han Sans 思源黑体 - 17,648 stars
-    { name = "SourceHanSansSC", github = "https://github.com/adobe-fonts/source-han-sans", download = "https://github.com/adobe-fonts/source-han-sans/releases/download/2.005R/09_SourceHanSansSC.zip", stars = 17648 },
-    # 3. Smiley Sans 得意黑 - 15,036 stars
-    { name = "SmileySans", github = "https://github.com/atelier-anchor/smiley-sans", download = "https://github.com/atelier-anchor/smiley-sans/releases/download/v2.0.1/smiley-sans-v2.0.1.zip", stars = 15036 },
-    # 4. Sarasa Gothic 更纱黑体 - 13,205 stars
-    { name = "SarasaGothicSC", github = "https://github.com/be5invis/Sarasa-Gothic", download = "https://github.com/be5invis/Sarasa-Gothic/releases/download/v1.0.44/SarasaGothicSC-TTF-1.0.44.7z", stars = 13205 },
-    # 5. Source Han Serif 思源宋体 - 9,926 stars
-    { name = "SourceHanSerifSC", github = "https://github.com/adobe-fonts/source-han-serif", download = "https://github.com/adobe-fonts/source-han-serif/releases/download/2.003R/09_SourceHanSerifSC.zip", stars = 9926 },
+    # 1. LXGW WenKai 霞鹜文楷 - 27,754 stars
+    { name = "LXGWWenKai", github = "https://github.com/lxgw/LxgwWenKai", download = "https://github.com/lxgw/LxgwWenKai/releases/download/v1.530/LXGWWenKai-Regular.ttf", stars = 27754 },
+    # 2. Source Han Sans 思源黑体 - 17,655 stars
+    { name = "SourceHanSansSC", github = "https://github.com/adobe-fonts/source-han-sans", download = "https://github.com/adobe-fonts/source-han-sans/releases/download/2.005R/09_SourceHanSansSC.zip", stars = 17655 },
+    # 3. Smiley Sans 得意黑 - 15,038 stars
+    { name = "SmileySans", github = "https://github.com/atelier-anchor/smiley-sans", download = "https://github.com/atelier-anchor/smiley-sans/releases/download/v2.0.1/smiley-sans-v2.0.1.zip", stars = 15038 },
+    # 4. Sarasa Gothic 更纱黑体 - 13,211 stars
+    { name = "SarasaGothicSC", github = "https://github.com/be5invis/Sarasa-Gothic", download = "https://github.com/be5invis/Sarasa-Gothic/releases/download/v1.0.44/SarasaGothicSC-TTF-1.0.44.7z", stars = 13211 },
+    # 5. Source Han Serif 思源宋体 - 9,928 stars
+    { name = "SourceHanSerifSC", github = "https://github.com/adobe-fonts/source-han-serif", download = "https://github.com/adobe-fonts/source-han-serif/releases/download/2.003R/09_SourceHanSerifSC.zip", stars = 9928 },
+    # 6. Ark Pixel 方舟像素字体 - 5,125 stars
+    { name = "ArkPixel", github = "https://github.com/TakWolf/ark-pixel-font", download = "https://github.com/TakWolf/ark-pixel-font/releases/download/2026.11.10/ark-pixel-font-12px-proportional-ttf-v2026.11.10.zip", stars = 5125 },
+    # 7. Noto Sans SC (Noto CJK) - 4,243 stars
+    { name = "NotoSansSC", github = "https://github.com/notofonts/noto-cjk", download = "https://github.com/notofonts/noto-cjk/releases/download/Sans2.004/18_NotoSansSC.zip", stars = 4243 },
+    # 8. Zhuque Fangsong 朱雀仿宋 - 3,692 stars
+    { name = "ZhuqueFangsong", github = "https://github.com/TrionesType/zhuque", download = "https://github.com/TrionesType/zhuque/releases/download/v0.212/ZhuqueFangsong-v0.212.zip", stars = 3692 },
+    # 9. Fusion Pixel 缝合像素字体 - 3,660 stars
+    { name = "FusionPixel", github = "https://github.com/TakWolf/fusion-pixel-font", download = "https://github.com/TakWolf/fusion-pixel-font/releases/download/2026.11.10/fusion-pixel-font-12px-proportional-ttf-v2026.11.10.zip", stars = 3660 },
+    # 10. Zpix 最像素 - 3,134 stars
+    { name = "Zpix", github = "https://github.com/SolidZORO/zpix-pixel-font", download = "https://github.com/SolidZORO/zpix-pixel-font/releases/download/v3.3.0/zpix.ttf", stars = 3134 },
 ]
 
 # 英文字体（合并字体，在后）
 # GitHub Stars 前20等宽英文字体
 english-fonts = [
     # 1. Fira Code - 82,261 stars
-    { name = "FiraCode", github = "https://github.com/tonsky/FiraCode", download = "https://github.com/tonsky/FiraCode/releases/download/6.2/Fira_Code_v6.2.zip", stars = 82261 },
+    { name = "FiraCode", github = "https://github.com/tonsky/FiraCode", download = "https://github.com/tonsky/FiraCode/releases/download/6.2/Fira_Code_v6.2.zip", stars = 82260 },
     # 2. Maple Mono - 30,514 stars
-    { name = "MapleFont", github = "https://github.com/subframe7536/maple-font", download = "https://github.com/subframe7536/maple-font/releases/download/v7.9/MapleMono-TTF.zip", stars = 30514 },
+    { name = "MapleFont", github = "https://github.com/subframe7536/maple-font", download = "https://github.com/subframe7536/maple-font/releases/download/v7.9/MapleMono-TTF.zip", stars = 30538 },
     # 3. Cascadia Code - 27,980 stars
-    { name = "CascadiaCode", github = "https://github.com/microsoft/cascadia-code", download = "https://github.com/microsoft/cascadia-code/releases/download/v2407.24/CascadiaCode-2407.24.zip", stars = 27980 },
+    { name = "CascadiaCode", github = "https://github.com/microsoft/cascadia-code", download = "https://github.com/microsoft/cascadia-code/releases/download/v2407.24/CascadiaCode-2407.24.zip", stars = 27978 },
     # 4. Iosevka - 23,583 stars
     { name = "Iosevka", github = "https://github.com/be5invis/Iosevka", download = "https://github.com/be5invis/Iosevka/releases/download/v34.10.0/PkgTTC-Iosevka-34.10.0.zip", stars = 23583 },
     # 5. Source Code Pro - 20,470 stars
-    { name = "SourceCodePro", github = "https://github.com/adobe-fonts/source-code-pro", download = "https://github.com/adobe-fonts/source-code-pro/releases/download/2.042R-u/1.062R-i/1.026R-vf/TTF-source-code-pro-2.042R-u_1.062R-i.zip", stars = 20470 },
+    { name = "SourceCodePro", github = "https://github.com/adobe-fonts/source-code-pro", download = "https://github.com/adobe-fonts/source-code-pro/releases/download/2.042R-u/1.062R-i/1.026R-vf/TTF-source-code-pro-2.042R-u_1.062R-i.zip", stars = 20468 },
     # 6. Monaspace - 20,009 stars
-    { name = "Monaspace", github = "https://github.com/githubnext/monaspace", download = "https://github.com/githubnext/monaspace/releases/download/v1.400/monaspace-frozen-v1.400.zip", stars = 20009 },
+    { name = "Monaspace", github = "https://github.com/githubnext/monaspace", download = "https://github.com/githubnext/monaspace/releases/download/v1.400/monaspace-frozen-v1.400.zip", stars = 20012 },
     # 7. Hack - 17,416 stars
-    { name = "Hack", github = "https://github.com/source-foundry/Hack", download = "https://github.com/source-foundry/Hack/releases/download/v3.003/Hack-v3.003-ttf.zip", stars = 17416 },
+    { name = "Hack", github = "https://github.com/source-foundry/Hack", download = "https://github.com/source-foundry/Hack/releases/download/v3.003/Hack-v3.003-ttf.zip", stars = 17414 },
     # 8. JetBrains Mono - 13,316 stars
-    { name = "JetBrainsMono", github = "https://github.com/JetBrains/JetBrainsMono", download = "https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip", stars = 13316 },
+    { name = "JetBrainsMono", github = "https://github.com/JetBrains/JetBrainsMono", download = "https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip", stars = 13319 },
     # 9. IBM Plex Mono - 11,874 stars
-    { name = "IBMPlexMono", github = "https://github.com/IBM/plex", download = "https://github.com/IBM/plex/releases/download/%40ibm/plex-mono%402.5.0/ibm-plex-mono.zip", stars = 11874 },
+    { name = "IBMPlexMono", github = "https://github.com/IBM/plex", download = "https://github.com/IBM/plex/releases/download/%40ibm/plex-mono%402.5.0/ibm-plex-mono.zip", stars = 11880 },
     # 10. Monocraft - 11,668 stars (Minecraft风格像素字体)
-    { name = "Monocraft", github = "https://github.com/IdreesInc/Monocraft", download = "https://github.com/IdreesInc/Monocraft/releases/download/v4.2.1/Monocraft-ttf.zip", stars = 11668 },
+    { name = "Monocraft", github = "https://github.com/IdreesInc/Monocraft", download = "https://github.com/IdreesInc/Monocraft/releases/download/v4.2.1/Monocraft-ttf.zip", stars = 11667 },
     # 11. Intel One Mono - 11,601 stars
-    { name = "IntelOneMono", github = "https://github.com/intel/intel-one-mono", download = "https://github.com/intel/intel-one-mono/releases/download/V1.5.0/intel-one-mono-ttf.zip", stars = 11601 },
+    { name = "IntelOneMono", github = "https://github.com/intel/intel-one-mono", download = "https://github.com/intel/intel-one-mono/releases/download/V1.5.0/intel-one-mono-ttf.zip", stars = 11600 },
     # 12. Monoid - 7,952 stars (使用 Nerd Fonts 打包版本)
-    { name = "Monoid", github = "https://github.com/larsenwork/monoid", download = "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/Monoid.zip", stars = 7952 },
+    { name = "Monoid", github = "https://github.com/larsenwork/monoid", download = "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/Monoid.zip", stars = 7953 },
     # 13. Fantasque Sans - 7,496 stars
-    { name = "FantasqueSans", github = "https://github.com/belluzj/fantasque-sans", download = "https://github.com/belluzj/fantasque-sans/releases/download/v1.8.0/FantasqueSansMono-Normal.zip", stars = 7496 },
+    { name = "FantasqueSans", github = "https://github.com/belluzj/fantasque-sans", download = "https://github.com/belluzj/fantasque-sans/releases/download/v1.8.0/FantasqueSansMono-Normal.zip", stars = 7497 },
     # 14. Hasklig - 5,708 stars
-    { name = "Hasklig", github = "https://github.com/i-tu/Hasklig", download = "https://github.com/i-tu/Hasklig/releases/download/v1.2/Hasklig-1.2.zip", stars = 5708 },
+    { name = "Hasklig", github = "https://github.com/i-tu/Hasklig", download = "https://github.com/i-tu/Hasklig/releases/download/v1.2/Hasklig-1.2.zip", stars = 5709 },
     # 15. Mononoki - 4,646 stars
     { name = "Mononoki", github = "https://github.com/madmalik/mononoki", download = "https://github.com/madmalik/mononoki/releases/download/1.6/mononoki.zip", stars = 4646 },
     # 16. Recursive - 3,949 stars
-    { name = "Recursive", github = "https://github.com/arrowtype/recursive", download = "https://github.com/arrowtype/recursive/releases/download/v1.085/ArrowType-Recursive-1.085.zip", stars = 3949 },
+    { name = "Recursive", github = "https://github.com/arrowtype/recursive", download = "https://github.com/arrowtype/recursive/releases/download/v1.085/ArrowType-Recursive-1.085.zip", stars = 3950 },
     # 17. Cozette - 3,926 stars
     { name = "Cozette", github = "https://github.com/the-moonwitch/Cozette", download = "https://github.com/the-moonwitch/Cozette/releases/download/v.1.30.0/CozetteVector.ttf", stars = 3926 },
     # 18. Geist Mono - 3,877 stars
-    { name = "GeistMono", github = "https://github.com/vercel/geist-font", download = "https://github.com/vercel/geist-font/releases/download/v1.10.0/geist-font-v1.10.0.zip", stars = 3877 },
+    { name = "GeistMono", github = "https://github.com/vercel/geist-font", download = "https://github.com/vercel/geist-font/releases/download/v1.10.0/geist-font-v1.10.0.zip", stars = 3879 },
     # 19. Victor Mono - 3,850 stars (从 Google Fonts 获取 TTF)
-    { name = "VictorMono", github = "https://github.com/rubjo/victor-mono", download = "https://fonts.gstatic.com/s/victormono/v5/Yq6H-LGQWyfv-LGy7lEO09xRn-T81AVB_tCyO87NhA.ttf", stars = 3850 },
+    { name = "VictorMono", github = "https://github.com/rubjo/victor-mono", download = "https://fonts.gstatic.com/s/victormono/v5/Yq6H-LGQWyfv-LGy7lEO09xRn-T81AVB_tCyO87NhA.ttf", stars = 3849 },
     # 20. Departure Mono - 3,772 stars
-    { name = "DepartureMono", github = "https://github.com/rektdeckard/departure-mono", download = "https://github.com/rektdeckard/departure-mono/releases/download/v1.500/DepartureMono-1.500.zip", stars = 3772 },
+    { name = "DepartureMono", github = "https://github.com/rektdeckard/departure-mono", download = "https://github.com/rektdeckard/departure-mono/releases/download/v1.500/DepartureMono-1.500.zip", stars = 3775 },
 ]
 
 # 输出目录

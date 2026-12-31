@@ -29,6 +29,12 @@ def get_font_name_from_url(url: str) -> str | None:
         if 'Recursive' in url: return 'Recursive'
         if 'Sarasa-Gothic' in url: return 'SarasaGothicSC'
         if 'LxgwWenKai' in url or 'LXGWWenKai' in url: return 'LXGWWenKai'
+        if 'ark-pixel-font' in url: return 'ArkPixel'
+        if 'fusion-pixel-font' in url: return 'FusionPixel'
+        if 'zpix-pixel-font' in url: return 'Zpix'
+        if 'noto-cjk' in url: return 'NotoSansSC'
+        if 'zhuque' in url.lower(): return 'ZhuqueFangsong'
+        if 'smiley-sans' in url: return 'SmileySans'
         if 'geist' in url.lower(): return 'GeistMono'
         if 'intel-one-mono' in url.lower() or 'intel' in url.lower(): return 'IntelOneMono'
         if 'cozette' in url.lower(): return 'Cozette'
@@ -47,6 +53,8 @@ def get_font_name_from_url(url: str) -> str | None:
             'Hasklig': 'Hasklig', 'Mononoki': 'Mononoki', 'VictorMono': 'VictorMono',
             'Cozette': 'Cozette', 'Geist': 'GeistMono',
             'SmileySans': 'SmileySans', 'DepartureMono': 'DepartureMono',
+            'ArkPixel': 'ArkPixel', 'FusionPixel': 'FusionPixel', 'Zpix': 'Zpix',
+            'NotoSansSC': 'NotoSansSC', 'ZhuqueFangsong': 'ZhuqueFangsong',
         }
         clean = name.replace('-', '').replace('_', '')
         for key, val in name_map.items():
@@ -64,11 +72,18 @@ def get_font_name_from_url(url: str) -> str | None:
         'FantasqueSans': 'FantasqueSans', 'Hasklig': 'Hasklig',
         'Monocraft': 'Monocraft', 'GeistMono': 'GeistMono',
         'SmileySans': 'SmileySans', 'DepartureMono': 'DepartureMono',
+        'ArkPixel': 'ArkPixel', 'FusionPixel': 'FusionPixel', 'Zpix': 'Zpix',
+        'NotoSansSC': 'NotoSansSC', 'ZhuqueFangsong': 'ZhuqueFangsong',
     }
     for key, name in name_map.items():
         if key.lower() in url.lower():
             return name
     return None
+
+
+# 多地区/多语言变体发布时优先选简体中文版本
+VARIANT_PREFIXES = ('zhhans', 'hans', 'sc', 'cn', 'gb')
+VARIANT_EXCLUDE = ('zhhant', 'zhtw', 'zhhk', 'hant', 'tw', 'hk', 'ja', 'ko', 'latin')
 
 
 def find_font_in_cache(cache_dir: str, font_name: str) -> str | None:
@@ -107,14 +122,14 @@ def find_font_in_cache(cache_dir: str, font_name: str) -> str | None:
                         continue
                     f_lower = f.lower()
                     font_path = os.path.join(root, f)
+                    f_clean = f_lower.replace(' ', '').replace('-', '').replace('_', '').replace('.ttf', '').replace('.otf', '').replace('.ttc', '')
                     if 'regular' in f_lower or '-r.' in f_lower:
-                        return font_path
+                        candidates.append((font_path, 2 + _variant_adjust(0, f_clean)))
                     elif 'normal' in f_lower:
-                        candidates.append((font_path, 1))
+                        candidates.append((font_path, 1 + _variant_adjust(0, f_clean)))
                     else:
-                        f_clean = f_lower.replace(' ', '').replace('-', '').replace('_', '').replace('.ttf', '').replace('.otf', '').replace('.ttc', '')
                         score = len(clean_name) / len(f_clean) if f_clean else 0
-                        candidates.append((font_path, score))
+                        candidates.append((font_path, score + _variant_adjust(0, f_clean)))
 
             if candidates:
                 candidates.sort(key=lambda x: x[1], reverse=True)
@@ -123,11 +138,23 @@ def find_font_in_cache(cache_dir: str, font_name: str) -> str | None:
     return None
 
 
-def find_font_file(extract_dir: str, font_name: str | None) -> str | None:
+def _variant_adjust(score: float, f_clean: str) -> float:
+    """多地区/多语言变体发布时，简体中文版本加分，其他变体减分"""
+    for prefix in VARIANT_PREFIXES:
+        if f_clean.endswith(prefix):
+            return score + 0.5
+    for ex in VARIANT_EXCLUDE:
+        if f_clean.endswith(ex):
+            return score - 0.4
+    return score
+
+
+def find_font_file(extract_dir: str, font_name: str | None, hint: str | None = None) -> str | None:
     if not font_name:
         return None
 
     font_name_clean = font_name.lower().replace(' ', '').replace('-', '').replace('_', '')
+    hint_clean = (hint or font_name).lower().replace(' ', '').replace('-', '').replace('_', '')
     regular_match = None
     normal_match = None
     other_matches = []
@@ -145,28 +172,34 @@ def find_font_file(extract_dir: str, font_name: str | None) -> str | None:
                 if 'normal' in f_lower:
                     normal_match = os.path.join(root, f)
                 else:
-                    other_matches.append(os.path.join(root, f))
+                    other_matches.append((os.path.join(root, f), 1.0))
             elif font_name_clean in f_clean:
-                score = len(font_name_clean) / len(f_clean)
+                score = _variant_adjust(len(font_name_clean) / len(f_clean), f_clean)
                 if score >= 0.3:
-                    if 'regular' in f_lower or '-r.' in f_lower:
-                        regular_match = os.path.join(root, f)
+                    if 'regular' in f_lower:
+                        if regular_match is None or score > regular_match[1]:
+                            regular_match = (os.path.join(root, f), score)
                     elif 'normal' in f_lower:
-                        normal_match = os.path.join(root, f)
+                        if normal_match is None or score > normal_match[1]:
+                            normal_match = (os.path.join(root, f), score)
                     else:
                         other_matches.append((os.path.join(root, f), score))
+            elif hint_clean and hint_clean in f_clean:
+                score = _variant_adjust(len(hint_clean) / len(f_clean), f_clean)
+                if score >= 0.3:
+                    other_matches.append((os.path.join(root, f), score))
 
     if regular_match:
-        return regular_match
+        return regular_match[0]
     if normal_match:
-        return normal_match
+        return normal_match[0]
     if other_matches:
-        other_matches.sort(key=lambda x: x[1] if isinstance(x, tuple) else 0, reverse=True)
-        return other_matches[0][0] if isinstance(other_matches[0], tuple) else other_matches[0]
+        other_matches.sort(key=lambda x: x[1], reverse=True)
+        return other_matches[0][0]
     return None
 
 
-def extract_archive(archive_path: str, font_name: str | None) -> str | None:
+def extract_archive(archive_path: str, font_name: str | None, hint: str | None = None) -> str | None:
     from pathlib import Path
     ext = Path(archive_path).suffix.lower()
     if ext not in ARCHIVE_EXTENSIONS:
@@ -186,12 +219,20 @@ def extract_archive(archive_path: str, font_name: str | None) -> str | None:
             print(f"  Extract failed: {e}")
             return None
 
-    return find_font_file(extract_dir, font_name)
+    return find_font_file(extract_dir, font_name, hint)
 
 
 def download_single(url: str, cache_dir: str) -> str | None:
     os.makedirs(cache_dir, exist_ok=True)
     font_name = get_font_name_from_url(url)
+    url_hint = url.split('/')[-1].split('?')[0]
+    for ext in ('.zip', '.7z', '.ttf', '.otf', '.ttc'):
+        if url_hint.lower().endswith(ext):
+            url_hint = url_hint[:-len(ext)]
+            break
+    for sep in ('-v', '_v'):
+        if sep in url_hint:
+            url_hint = url_hint.split(sep)[0]
 
     if not font_name and 'fonts.gstatic.com/s/' in url:
         match = url.split('fonts.gstatic.com/s/')[1].split('/')[0] if 'fonts.gstatic.com/s/' in url else None
@@ -221,7 +262,7 @@ def download_single(url: str, cache_dir: str) -> str | None:
                             with open(zip_path, 'wb') as f:
                                 for chunk in r.iter_bytes(chunk_size=8192):
                                     f.write(chunk)
-                            return extract_archive(zip_path, font_name)
+                            return extract_archive(zip_path, font_name, url_hint)
                         else:
                             with open(cached_ttf, 'wb') as f:
                                 for chunk in r.iter_bytes(chunk_size=8192):
@@ -255,7 +296,7 @@ def download_single(url: str, cache_dir: str) -> str | None:
                 print(f"  Download failed: {e}")
                 return None
 
-    return extract_archive(cached_zip, font_name)
+    return extract_archive(cached_zip, font_name, url_hint)
 
 
 def download(config: Config, names: list[str] | None = None, manifest: Manifest | None = None) -> dict[str, str]:
